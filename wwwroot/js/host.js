@@ -85,22 +85,24 @@
   }
 
   function syncSelectNetworks(networks) {
-    const key = networks.map(n => `${n.ipAddress}|${n.kind}`).join(";");
+    const key = networks.map(n => `${n.listenerUrl}|${n.kind}`).join(";");
     if (key === lastNetworksKey) return;
     lastNetworksKey = key;
 
     const sel = el("networkSelect");
-    const prev = sel.value;
+    const prevIp = sel.selectedOptions[0]?.dataset?.ip || "";
     sel.innerHTML = "";
     networks.forEach(n => {
       const opt = document.createElement("option");
       opt.value = n.listenerUrl;
+      opt.dataset.ip = n.ipAddress;
       opt.textContent = `[${n.kind}] ${n.ipAddress} (${n.interfaceName})`;
       sel.appendChild(opt);
     });
 
-    if (prev && networks.some(n => n.listenerUrl === prev)) {
-      sel.value = prev;
+    const matched = prevIp ? networks.find(n => n.ipAddress === prevIp) : null;
+    if (matched) {
+      sel.value = matched.listenerUrl;
     } else if (networks.length > 0) {
       sel.value = networks[0].listenerUrl;
     }
@@ -272,6 +274,9 @@
 
     el("captureStatusLine").textContent = `${snap.activeCaptureDeviceName} · ${snap.captureStatus}`;
     el("codecBadge").textContent = snap.codec === "ImaAdpcm" ? "IMA-ADPCM 4:1" : "PCM16 Kayıpsız";
+    if (snap.roomPin) {
+      el("roomPinText").textContent = snap.roomPin;
+    }
 
     // KPIs
     el("kpiListeners").textContent = String(snap.listeners.length);
@@ -483,7 +488,20 @@
   });
 
   el("btnOpenTestClient").addEventListener("click", () => {
-    window.open("/listen", "_blank");
+    const pin = latestSnapshot?.roomPin ? `?pin=${encodeURIComponent(latestSnapshot.roomPin)}` : "";
+    window.open(`/listen${pin}`, "_blank");
+  });
+
+  el("btnRotatePin").addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/pin/rotate", { method: "POST" });
+      if (res.ok) {
+        applySnapshot(await res.json());
+        showToast("Yeni 6 haneli Oda PIN'i ve QR kodu oluşturuldu!");
+      }
+    } catch (_) {
+      showToast("PIN yenilenemedi.");
+    }
   });
 
   el("btnRefreshDevices").addEventListener("click", async () => {

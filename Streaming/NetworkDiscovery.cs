@@ -11,9 +11,10 @@ namespace SyncCast.Streaming;
 /// </summary>
 public static class NetworkDiscovery
 {
-    public static List<NetworkEndpointInfo> DiscoverEndpoints(int port)
+    public static List<NetworkEndpointInfo> DiscoverEndpoints(int port, string? roomPin = null)
     {
         var list = new List<NetworkEndpointInfo>();
+        string pinQuery = string.IsNullOrWhiteSpace(roomPin) ? "" : $"?pin={roomPin}";
 
         try
         {
@@ -48,7 +49,7 @@ public static class NetworkDiscovery
                     list.Add(new NetworkEndpointInfo(
                         InterfaceName: ni.Name,
                         IpAddress: ip,
-                        ListenerUrl: $"http://{ip}:{port}/listen",
+                        ListenerUrl: $"http://{ip}:{port}/listen{pinQuery}",
                         Kind: kind,
                         Priority: priority
                     ));
@@ -66,7 +67,7 @@ public static class NetworkDiscovery
             list.Add(new NetworkEndpointInfo(
                 InterfaceName: "Localhost",
                 IpAddress: "127.0.0.1",
-                ListenerUrl: $"http://127.0.0.1:{port}/listen",
+                ListenerUrl: $"http://127.0.0.1:{port}/listen{pinQuery}",
                 Kind: "Other",
                 Priority: 99
             ));

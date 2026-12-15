@@ -75,6 +75,8 @@ public sealed class HostStatusSnapshot
     public bool SyncPulseOverlay { get; set; }
     public long ServerClockUs { get; set; }
     public int Port { get; set; } = 5858;
+    public string RoomPin { get; set; } = "";
+    public bool LocalhostAdminOnly { get; set; } = true;
     public double PeakLeft { get; set; }
     public double PeakRight { get; set; }
     public double RmsLeft { get; set; }

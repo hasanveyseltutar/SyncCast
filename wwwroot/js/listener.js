@@ -3,12 +3,19 @@
 
   const el = (id) => document.getElementById(id);
 
-  // Restore saved user preferences
+  // Restore saved user preferences & read QR-embedded PIN from URL
   const savedName = localStorage.getItem("synccast_name") || "";
   const savedSync = Number(localStorage.getItem("synccast_lipsync") || "0");
+  const urlPin = (new URLSearchParams(location.search).get("pin") || "").trim();
+
   el("nicknameInput").value = savedName;
   el("lipSyncSlider").value = String(savedSync);
   el("lipSyncLabel").textContent = `${savedSync >= 0 ? "+" : ""}${savedSync} ms`;
+
+  if (urlPin) {
+    el("pinInput").value = urlPin;
+    el("pinAutoBadge").classList.remove("hidden");
+  }
 
   let isListening = false;
   let isMuted = false;
@@ -60,9 +67,35 @@
     localStorage.setItem("synccast_lipsync", String(clamped));
   }
 
+  async function verifyPinBeforeConnect(pin) {
+    if (!pin) {
+      el("connBadge").className = "badge paused";
+      el("connText").textContent = "Lütfen 6 haneli Oda PIN kodunu girin";
+      return false;
+    }
+    try {
+      const res = await fetch(`/api/auth/verify?pin=${encodeURIComponent(pin)}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.valid) {
+        el("connBadge").className = "badge paused";
+        el("connText").textContent = data.error || "Oda PIN kodu hatalı";
+        return false;
+      }
+      return true;
+    } catch (_) {
+      el("connBadge").className = "badge paused";
+      el("connText").textContent = "Sunucuya erişilemedi";
+      return false;
+    }
+  }
+
   async function toggleListen() {
     const btn = el("btnListenToggle");
     if (!isListening) {
+      const pin = el("pinInput").value.trim();
+      const ok = await verifyPinBeforeConnect(pin);
+      if (!ok) return;
+
       // Turn off background WAV mode if active
       if (el("bgWavToggle").checked) {
         el("bgWavToggle").checked = false;
@@ -73,7 +106,7 @@
       btn.classList.add("active");
       const name = el("nicknameInput").value.trim();
       if (name) localStorage.setItem("synccast_name", name);
-      await engine.start(name);
+      await engine.start(name, pin);
     } else {
       isListening = false;
       btn.textContent = "Dinlemeye Başla";
@@ -82,10 +115,16 @@
     }
   }
 
-  function startBgWav() {
+  async function startBgWav() {
+    const pin = el("pinInput").value.trim();
+    const ok = await verifyPinBeforeConnect(pin);
+    if (!ok) {
+      el("bgWavToggle").checked = false;
+      return;
+    }
     if (isListening) toggleListen();
     const audio = el("bgAudioPlayer");
-    audio.src = `/stream/live.wav?t=${Date.now()}`;
+    audio.src = `/stream/live.wav?pin=${encodeURIComponent(pin)}&t=${Date.now()}`;
     audio.classList.remove("hidden");
     audio.play().catch(() => {});
     el("connBadge").className = "badge live";

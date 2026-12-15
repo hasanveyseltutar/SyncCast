@@ -78,8 +78,8 @@ Kütüphanede, yurtta veya seyahatte arkadaşlarınla aynı bilgisayardan film i
       Bilgisayara doğrudan bağlı ikinci bir kulaklık (kablolu, USB veya harici BT dongle) varsa paralel WASAPI çıkışı verir; cihaz başına bağımsız ses, donanım gecikme eşitleme (<code>0–400 ms</code>) ve drift koruması sunar.
     </td>
     <td width="50%" valign="top">
-      <h3>🛑 Sıfır İz &amp; Tek Tıkla Komple Kapatma</h3>
-      Paneldeki <strong>Sistemi Komple Kapat</strong> tuşu tüm ses kancalarını ve sunucuyu anında kapatır. <code>Kapat_ve_Temizle.bat</code> ile güvenlik duvarı kuralı dahi kaldırılarak bilgisayar hiç kurulmamış haline döner.
+      <h3>🔒 Yerel Ağ Güvenlik Kalkanı &amp; Sıfır İz</h3>
+      Kontrol paneli ve yönetim API'leri <strong>yalnızca <code>localhost</code></strong>'tan erişilebilir; dinleme akışı ise QR koduna gömülü 6 haneli kriptografik <strong>Oda PIN</strong>'i ve brute-force korumasıyla güvence altındadır. <code>Kapat_ve_Temizle.bat</code> ile bilgisayar tek tıkla 0 izle eski haline döner.
     </td>
   </tr>
 </table>
@@ -236,7 +236,8 @@ SyncCast/
 │   └── AudioPacketBuilder.cs    # 24 baytlık ikili paketleyici
 ├── Streaming/
 │   ├── BroadcastHub.cs          # Çoklu WebSocket yayını + HTTP WAV akışı
-│   └── NetworkDiscovery.cs      # Hotspot & Wi-Fi IP keşfi
+│   ├── NetworkDiscovery.cs      # Hotspot & Wi-Fi IP keşfi
+│   └── SecurityGuard.cs         # Localhost admin kilidi + 6 haneli PIN + rate-limit
 ├── docs/images/                 # README banner ve arayüz vitrin görselleri
 └── wwwroot/
     ├── index.html               # Bilgisayar Host Kontrol & Telemetri Paneli

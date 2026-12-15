@@ -26,9 +26,17 @@
           </span>
         </div>
 
-        <div class="field" style="text-align:left; margin-bottom:14px;">
+        <div class="field" style="text-align:left; margin-bottom:10px;">
           <label for="nicknameInput"><span>Adın (İsteğe bağlı)</span></label>
           <input id="nicknameInput" class="text-input" type="text" maxlength="28" placeholder="Örn: Ahmet, Zeynep...">
+        </div>
+
+        <div class="field" style="text-align:left; margin-bottom:14px;">
+          <label for="pinInput">
+            <span>Oda Güvenlik PIN'i</span>
+            <span id="pinAutoBadge" class="badge live hidden" style="padding:2px 8px; font-size:10.5px;">QR ile doğrulandı</span>
+          </label>
+          <input id="pinInput" class="text-input mono" type="text" inputmode="numeric" maxlength="6" placeholder="6 haneli Oda PIN'i (QR kodda otomatik gelir)" style="letter-spacing:0.18em; font-weight:700;">
         </div>
 
         <button id="btnListenToggle" class="big-play-btn">Dinlemeye Başla</button>

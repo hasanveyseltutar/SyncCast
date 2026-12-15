@@ -191,6 +191,15 @@
                 <button id="btnCopyUrl" class="btn btn-sm btn-primary">Kopyala</button>
               </div>
 
+              <div class="url-box" style="margin-top:8px; justify-content:space-between; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <span class="badge live" title="Kontrol paneli ve yönetim API'leri yalnızca bu bilgisayardan açılır">🔒 Localhost Kilitli</span>
+                  <span style="font-size:12px; color:var(--text-muted);">Oda PIN:</span>
+                  <strong id="roomPinText" class="mono" style="font-size:15px; letter-spacing:0.12em; color:#fde68a;">------</strong>
+                </div>
+                <button id="btnRotatePin" class="btn btn-sm">PIN Yenile</button>
+              </div>
+
               <div class="tip-box">
                 <strong>Kütüphane İpucu:</strong> Kütüphane Wi-Fi'ı cihazlar arası bağlantıyı engelliyorsa
                 Windows <strong>Mobil Etkin Nokta (Hotspot)</strong> açıp arkadaşlarını bilgisayara bağla;

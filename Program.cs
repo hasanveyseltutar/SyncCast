@@ -25,10 +25,11 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 var audioEngine = new AudioEngine();
 var multiRouter = new MultiDeviceRouter();
 var broadcastHub = new BroadcastHub();
+var securityGuard = new SecurityGuard();
 
 var cachedDevices = WasapiDeviceCatalog.EnumerateRenderDevices();
 multiRouter.SyncDeviceList(cachedDevices);
-var cachedNetworks = NetworkDiscovery.DiscoverEndpoints(port);
+var cachedNetworks = NetworkDiscovery.DiscoverEndpoints(port, securityGuard.RoomPin);
 long lastDiscoveryRefreshMs = Environment.TickCount64;
 object discoveryLock = new();
 
@@ -55,7 +56,7 @@ void RefreshDiscovery(bool force = false)
             return;
         cachedDevices = WasapiDeviceCatalog.EnumerateRenderDevices();
         multiRouter.SyncDeviceList(cachedDevices);
-        cachedNetworks = NetworkDiscovery.DiscoverEndpoints(port);
+        cachedNetworks = NetworkDiscovery.DiscoverEndpoints(port, securityGuard.RoomPin);
         lastDiscoveryRefreshMs = now;
     }
 }
@@ -87,6 +88,8 @@ HostStatusSnapshot BuildSnapshot()
         SyncPulseOverlay = audioEngine.SyncPulseOverlay,
         ServerClockUs = AudioEngine.GetServerClockUs(),
         Port = port,
+        RoomPin = securityGuard.RoomPin,
+        LocalhostAdminOnly = true,
         PeakLeft = Math.Round(peakL, 4),
         PeakRight = Math.Round(peakR, 4),
         RmsLeft = Math.Round(rmsL, 4),
@@ -109,6 +112,44 @@ app.UseWebSockets(new WebSocketOptions
 {
     KeepAliveInterval = TimeSpan.FromSeconds(15)
 });
+
+// Layer 1 Security: Lock Host Dashboard, Admin APIs, and Host WebSocket strictly to localhost
+app.Use(async (ctx, next) =>
+{
+    string path = ctx.Request.Path.Value ?? "/";
+    bool isLocal = SecurityGuard.IsLocalhost(ctx);
+
+    if (!isLocal)
+    {
+        // Redirect remote visitors on "/" smoothly to the PIN-protected listener view
+        if (path == "/")
+        {
+            ctx.Response.Redirect("/listen");
+            return;
+        }
+
+        bool isAdminPath =
+            path.Equals("/index.html", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/js/host.js", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/js/qr.js", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/ws/host", StringComparison.OrdinalIgnoreCase) ||
+            (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) &&
+             !path.Equals("/api/auth/verify", StringComparison.OrdinalIgnoreCase));
+
+        if (isAdminPath)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                error = "Yönetim paneli ve API yalnızca ana bilgisayardan (localhost) erişilebilir."
+            });
+            return;
+        }
+    }
+
+    await next();
+});
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -213,13 +254,42 @@ app.MapGet("/api/selftest", () =>
     });
 });
 
-// Continuous HTTP WAV fallback stream for mobile background listening
+// Public PIN verification endpoint for mobile listener UI (rate-limited)
+app.MapGet("/api/auth/verify", (HttpContext ctx) =>
+{
+    string? pin = ctx.Request.Query["pin"].FirstOrDefault();
+    string ipKey = SecurityGuard.GetClientIpKey(ctx);
+    bool valid = securityGuard.ValidatePin(pin, ipKey, out bool rateLimited);
+    if (rateLimited)
+        return Results.Json(new { valid = false, error = "Çok fazla hatalı deneme. 1 dakika sonra tekrar deneyin." }, statusCode: StatusCodes.Status429TooManyRequests);
+    if (!valid)
+        return Results.Json(new { valid = false, error = "Oda PIN kodu hatalı veya eksik." }, statusCode: StatusCodes.Status401Unauthorized);
+    return Results.Ok(new { valid = true });
+});
+
+// Localhost-only: Rotate 6-digit Room PIN immediately
+app.MapPost("/api/pin/rotate", () =>
+{
+    securityGuard.RotatePin();
+    RefreshDiscovery(force: true);
+    return Results.Ok(BuildSnapshot());
+});
+
+// Continuous HTTP WAV fallback stream for mobile background listening (PIN-protected)
 app.MapGet("/stream/live.wav", async (HttpContext ctx) =>
 {
+    string? pin = ctx.Request.Query["pin"].FirstOrDefault();
+    string ipKey = SecurityGuard.GetClientIpKey(ctx);
+    if (!securityGuard.ValidatePin(pin, ipKey, out bool rateLimited))
+    {
+        ctx.Response.StatusCode = rateLimited ? StatusCodes.Status429TooManyRequests : StatusCodes.Status401Unauthorized;
+        await ctx.Response.WriteAsJsonAsync(new { error = rateLimited ? "Çok fazla hatalı PIN denemesi." : "Geçerli Oda PIN kodu gerekli." });
+        return;
+    }
     await broadcastHub.HandleHttpWavStreamAsync(ctx, ctx.RequestAborted);
 });
 
-// WebSocket: Mobile / Browser Listener Audio & Clock Sync Channel
+// WebSocket: Mobile / Browser Listener Audio & Clock Sync Channel (PIN-protected)
 app.Map("/ws/listen", async (HttpContext ctx) =>
 {
     if (!ctx.WebSockets.IsWebSocketRequest)
@@ -227,6 +297,16 @@ app.Map("/ws/listen", async (HttpContext ctx) =>
         ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
         return;
     }
+
+    string? pin = ctx.Request.Query["pin"].FirstOrDefault();
+    string ipKey = SecurityGuard.GetClientIpKey(ctx);
+    if (!securityGuard.ValidatePin(pin, ipKey, out bool rateLimited))
+    {
+        ctx.Response.StatusCode = rateLimited ? StatusCodes.Status429TooManyRequests : StatusCodes.Status401Unauthorized;
+        await ctx.Response.WriteAsJsonAsync(new { error = rateLimited ? "Çok fazla hatalı PIN denemesi." : "Geçerli Oda PIN kodu gerekli." });
+        return;
+    }
+
     using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
     string remoteIp = ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "unknown";
     string? ua = ctx.Request.Headers.UserAgent.FirstOrDefault();
@@ -259,7 +339,8 @@ Console.WriteLine("============================================================"
 Console.WriteLine("  SyncCast v1.0 - Coklu Cihaz Senkron Ses Yayin Sistemi");
 Console.WriteLine("============================================================");
 Console.ResetColor();
-Console.WriteLine($"  Host Kontrol Paneli : http://localhost:{port}");
+Console.WriteLine($"  Host Kontrol Paneli : http://localhost:{port}  (Yalnizca localhost)");
+Console.WriteLine($"  Oda Guvenlik PIN'i  : {securityGuard.RoomPin}  (QR koduna otomatik gomulu)");
 foreach (var ep in cachedNetworks)
 {
     Console.WriteLine($"  Dinleyici ({ep.Kind,-8}): {ep.ListenerUrl}");

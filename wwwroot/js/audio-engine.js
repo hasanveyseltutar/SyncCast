@@ -128,6 +128,7 @@
       this.baseBufferMs = 75;
       this.lipSyncMs = 0;
       this.nickname = "";
+      this.pin = "";
 
       // Playout & PI drift controller state
       this.nextPlayTime = 0;
@@ -152,8 +153,9 @@
       this.reconnectTimer = null;
     }
 
-    async start(nickname) {
+    async start(nickname, pin) {
       this.nickname = (nickname || "").trim();
+      this.pin = (pin || "").trim();
       this.running = true;
 
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -245,7 +247,8 @@
     connectWebSocket() {
       if (!this.running) return;
       const proto = location.protocol === "https:" ? "wss:" : "ws:";
-      const url = `${proto}//${location.host}/ws/listen`;
+      const pinParam = this.pin ? `?pin=${encodeURIComponent(this.pin)}` : "";
+      const url = `${proto}//${location.host}/ws/listen${pinParam}`;
       this.emitState("connecting", "Sunucuya bağlanılıyor...");
 
       const ws = new WebSocket(url);
