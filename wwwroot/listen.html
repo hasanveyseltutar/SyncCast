@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SyncCast Dinleyici — Canlı Ses</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="mobile-shell">
+    <div class="stack">
+      <!-- Header / Hero Connect Card -->
+      <section class="card hero-listen">
+        <div style="display:flex; justify-content:center; align-items:center; gap:10px; margin-bottom:10px;">
+          <div class="brand-mark" style="width:38px; height:38px; font-size:16px;">SC</div>
+          <div style="text-align:left;">
+            <div style="font-size:19px; font-weight:800;">SyncCast</div>
+            <div style="font-size:12px; color:var(--text-muted);">Senkron Bluetooth Kulaklık Yayını</div>
+          </div>
+        </div>
+
+        <div style="margin:12px 0;">
+          <span id="connBadge" class="badge">
+            <span class="dot"></span>
+            <span id="connText">Bağlanmaya Hazır</span>
+          </span>
+        </div>
+
+        <div class="field" style="text-align:left; margin-bottom:14px;">
+          <label for="nicknameInput"><span>Adın (İsteğe bağlı)</span></label>
+          <input id="nicknameInput" class="text-input" type="text" maxlength="28" placeholder="Örn: Ahmet, Zeynep...">
+        </div>
+
+        <button id="btnListenToggle" class="big-play-btn">Dinlemeye Başla</button>
+
+        <div class="scope-wrap" style="margin-top:16px; margin-bottom:0; padding:8px;">
+          <canvas id="miniSpecCanvas" width="420" height="58" style="width:100%; height:58px; display:block;"></canvas>
+        </div>
+      </section>
+
+      <!-- Volume & Mute Card -->
+      <section class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <h2 class="card-title">Ses Seviyesi</h2>
+          <button id="btnMute" class="btn btn-sm">Sessize Al</button>
+        </div>
+        <div class="field">
+          <label for="volSlider">
+            <span>Kişisel Ses Düzeyi</span>
+            <span id="volLabel" class="mono">100%</span>
+          </label>
+          <input id="volSlider" type="range" min="0" max="200" step="2" value="100">
+        </div>
+      </section>
+
+      <!-- Lip-Sync & Buffer Profile Card -->
+      <section class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <div>
+            <h2 class="card-title">Dudak Senkronu (Lip-Sync)</h2>
+            <p class="card-subtitle">Kendi Bluetooth kulaklığının gecikmesine göre ince ayar yap</p>
+          </div>
+          <span id="lipSyncLabel" class="badge accent mono">0 ms</span>
+        </div>
+
+        <input id="lipSyncSlider" type="range" min="-200" max="350" step="5" value="0">
+        <div class="nudge-row">
+          <button id="btnSyncMinus" class="btn btn-sm">-10 ms</button>
+          <button id="btnSyncReset" class="btn btn-sm">Sıfırla (0)</button>
+          <button id="btnSyncPlus" class="btn btn-sm">+10 ms</button>
+        </div>
+
+        <div class="field" style="margin-top:14px;">
+          <label><span>Ağ Tampon Profili (Jitter Koruması)</span></label>
+          <div class="segmented" id="bufferProfileGroup">
+            <button class="seg-btn" data-ms="45">Ultra Düşük</button>
+            <button class="seg-btn active" data-ms="75">Dengeli</button>
+            <button class="seg-btn" data-ms="135">Kütüphane</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- EQ Presets Card -->
+      <section class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <h2 class="card-title">Ses Profili (EQ)</h2>
+        </div>
+        <div class="eq-grid" id="eqPresetGroup">
+          <button class="btn seg-btn active" data-eq="flat">Standart</button>
+          <button class="btn seg-btn" data-eq="cinema">Sinema Diyalog</button>
+          <button class="btn seg-btn" data-eq="bass">Bas Güçlendirme</button>
+          <button class="btn seg-btn" data-eq="night">Gece Modu</button>
+        </div>
+      </section>
+
+      <!-- Background / Pocket Fallback Mode -->
+      <section class="card">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h2 class="card-title">Ekran Kapalı / Arka Plan Modu</h2>
+            <p class="card-subtitle">Telefonu kilitleyip cebe atarken kesinti yaşarsan klasik HTTP WAV akışına geç</p>
+          </div>
+          <label class="switch">
+            <input id="bgWavToggle" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <audio id="bgAudioPlayer" controls class="hidden" style="width:100%; margin-top:8px;"></audio>
+      </section>
+
+      <!-- Engineering Diagnostics Card -->
+      <section class="card">
+        <div class="card-header" style="margin-bottom:10px;">
+          <h2 class="card-title">Canlı Senkron Telemetrisi</h2>
+          <span id="statCodec" class="badge mono">—</span>
+        </div>
+        <div class="kpi-strip" style="margin-bottom:0;">
+          <div class="kpi-box">
+            <div class="kpi-label">Ping (RTT)</div>
+            <div class="kpi-value" id="statRtt">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Jitter</div>
+            <div class="kpi-value" id="statJitter">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Tampon</div>
+            <div class="kpi-value" id="statBuffer">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Saat Telafisi</div>
+            <div class="kpi-value" id="statDrift">0 ppm</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/js/audio-engine.js"></script>
+  <script src="/js/listener.js"></script>
+</body>
+</html>

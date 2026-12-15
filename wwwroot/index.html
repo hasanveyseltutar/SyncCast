@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SyncCast — Çoklu Cihaz Senkron Ses Yayın Merkezi</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">SC</div>
+        <div>
+          <h1>
+            SyncCast
+            <span id="streamBadge" class="badge live">
+              <span class="dot"></span>
+              <span id="streamBadgeText">CANLI YAYIN</span>
+            </span>
+          </h1>
+          <p id="captureStatusLine">WASAPI Loopback motoru başlatılıyor...</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnToggleStream" class="btn btn-danger">Yayını Duraklat</button>
+        <button id="btnOpenTestClient" class="btn">Dinleyici Ekranını Aç</button>
+        <button id="btnRefreshDevices" class="btn">Cihazları Yenile</button>
+        <button id="btnShutdownSystem" class="btn btn-shutdown">Sistemi Komple Kapat</button>
+      </div>
+    </header>
+
+    <main class="dashboard-grid">
+      <!-- LEFT COLUMN: Audio Monitor, Controls, Telemetry & Multi-Device Router -->
+      <div class="stack">
+        <!-- Audio Monitor & Controls Card -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Ses Yakalama &amp; Canlı Osiloskop</h2>
+              <p class="card-subtitle">Windows WASAPI Loopback · 48 kHz Stereo · 20 ms Paketler</p>
+            </div>
+            <span id="codecBadge" class="badge accent">IMA-ADPCM 4:1</span>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="kpi-strip">
+            <div class="kpi-box">
+              <div class="kpi-label">Dinleyiciler</div>
+              <div class="kpi-value" id="kpiListeners">0</div>
+              <div class="kpi-sub">Aktif cihaz</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Ağ Hızı (Birim)</div>
+              <div class="kpi-value" id="kpiBitrate">0 kbps</div>
+              <div class="kpi-sub" id="kpiSavings">Ham: 1536 kbps</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Sıkıştırma</div>
+              <div class="kpi-value" id="kpiCompression">4.0x</div>
+              <div class="kpi-sub" id="kpiPps">50 pkt/sn</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Ort. Gecikme</div>
+              <div class="kpi-value" id="kpiAvgRtt">—</div>
+              <div class="kpi-sub" id="kpiAvgJitter">Jitter: —</div>
+            </div>
+          </div>
+
+          <!-- Waveform & Dual VU Meters -->
+          <div class="scope-wrap">
+            <canvas id="scopeCanvas" class="scope-canvas" width="720" height="115"></canvas>
+            <div class="vu-row">
+              <span>L</span>
+              <div class="vu-track"><div id="vuLeft" class="vu-fill"></div></div>
+              <span id="vuLeftDb">-∞ dB</span>
+            </div>
+            <div class="vu-row">
+              <span>R</span>
+              <div class="vu-track"><div id="vuRight" class="vu-fill"></div></div>
+              <span id="vuRightDb">-∞ dB</span>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="controls-grid">
+            <div class="field">
+              <label><span>Ses Kaynağı Modu</span></label>
+              <div class="segmented" id="sourceModeGroup">
+                <button class="seg-btn active" data-mode="WasapiLoopback">PC Sesi (WASAPI)</button>
+                <button class="seg-btn" data-mode="DemoSynth">Stereo Test</button>
+                <button class="seg-btn" data-mode="SyncCalibration">Senkron Testi</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label><span>Kodek / Bant Genişliği</span></label>
+              <div class="segmented two-col" id="codecGroup">
+                <button class="seg-btn active" data-codec="ImaAdpcm">IMA-ADPCM (4:1)</button>
+                <button class="seg-btn" data-codec="Pcm16">PCM16 (Kayıpsız)</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="captureDeviceSelect">
+                <span>Yakalanacak Windows Ses Çıkışı</span>
+              </label>
+              <select id="captureDeviceSelect" class="select">
+                <option value="__default__">Varsayılan Windows Ses Çıkışı</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="masterGainSlider">
+                <span>Yayın Kazancı (Master Gain)</span>
+                <span id="masterGainValue" class="mono">100%</span>
+              </label>
+              <input id="masterGainSlider" type="range" min="0" max="250" step="5" value="100">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                <span style="font-size:12px; color:var(--text-muted);">Üstüne 1 Hz Senkron Tıkı Ekle</span>
+                <label class="switch">
+                  <input id="syncOverlayToggle" type="checkbox">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Lip-Sync Pendulum Calibration Bar -->
+          <div id="syncCalibrationBox" class="sync-bar-box hidden">
+            <div class="sync-bar-header">
+              <strong>Görsel Dudak Senkronu (Lip-Sync) Kalibrasyon Testi</strong>
+              <span>Top orta çizgiye değdiğinde tık sesi duyulmalı</span>
+            </div>
+            <canvas id="syncCanvas" class="sync-canvas" width="720" height="54"></canvas>
+          </div>
+        </section>
+
+        <!-- Engineering Telemetry Chart Card -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Mühendislik Telemetrisi (Canlı Grafik)</h2>
+              <p class="card-subtitle">Sıkıştırılmış Bitrate (Cyan) · Ortalama Ping RTT (Yeşil) · Jitter (Amber)</p>
+            </div>
+            <span id="totalFramesBadge" class="badge mono">0 paket</span>
+          </div>
+          <div class="scope-wrap" style="margin-bottom:0;">
+            <canvas id="telemetryCanvas" class="telemetry-canvas" width="720" height="110"></canvas>
+          </div>
+        </section>
+
+        <!-- Engine 2: Multi-Device Local WASAPI Router -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Çoklu Yerel Çıkış Yönlendirici (Engine 2)</h2>
+              <p class="card-subtitle">PC'ye doğrudan bağlı ek kulaklık/hoparlörlere paralel WASAPI çıkışı + donanım gecikme eşitleme</p>
+            </div>
+            <span class="badge accent">PI Clock-Drift Korumalı</span>
+          </div>
+          <div id="routerList" class="router-list">
+            <div class="list-empty">Başka aktif yerel ses çıkış cihazı taranıyor...</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN: QR Join Card & Connected Listeners -->
+      <div class="stack">
+        <!-- QR & Library Hotspot Card -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Arkadaşlarını Bağla (QR Kod)</h2>
+              <p class="card-subtitle">Uygulama kurmadan telefon kamerasıyla okut → Bluetooth kulaklıkla dinle</p>
+            </div>
+          </div>
+
+          <div class="qr-panel">
+            <div id="qrContainer" class="qr-frame"></div>
+            <div>
+              <label for="networkSelect" style="font-size:12px; color:var(--text-muted); display:block; margin-bottom:6px;">
+                Aktif Ağ Arayüzü (Wi-Fi / Hotspot)
+              </label>
+              <select id="networkSelect" class="select"></select>
+
+              <div class="url-box">
+                <span id="listenerUrlText" class="url-text">http://...</span>
+                <button id="btnCopyUrl" class="btn btn-sm btn-primary">Kopyala</button>
+              </div>
+
+              <div class="tip-box">
+                <strong>Kütüphane İpucu:</strong> Kütüphane Wi-Fi'ı cihazlar arası bağlantıyı engelliyorsa
+                Windows <strong>Mobil Etkin Nokta (Hotspot)</strong> açıp arkadaşlarını bilgisayara bağla;
+                internet olmadan sıfır kopmayla çalışır.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Connected Listeners Card -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Bağlı Dinleyiciler</h2>
+              <p class="card-subtitle">Her cihazın gerçek zamanlı RTT, Jitter, Tampon ve Saat Sapması (PPM) durumu</p>
+            </div>
+            <span id="listenerCountPill" class="badge">0 bağlı</span>
+          </div>
+
+          <div id="listenerList" class="listener-list">
+            <div class="list-empty">
+              Henüz bağlı dinleyici yok.<br>
+              Soldaki veya yukarıdaki <strong>QR kodu</strong> telefon kamerasıyla okutup hemen katılabilirsin.
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Shutdown Confirmation Modal -->
+  <div id="shutdownModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>SyncCast Sistemini Komple Kapat</h3>
+      <p>Bu işlem arka plandaki tüm ses motorlarını ve sunucuyu tamamen sonlandırarak bilgisayarını eski haline döndürür:</p>
+      <ul class="modal-list">
+        <li>Windows WASAPI ses yakalama ve tüm ek çıkış yönlendirmeleri serbest bırakılır.</li>
+        <li>Bağlı tüm dinleyici telefonların bağlantısı temiz şekilde kapatılır.</li>
+        <li>Yerel ağ sunucusu (Port 5858) tamamen kapanır; arka planda hiçbir işlem kalmaz.</li>
+      </ul>
+      <p style="font-size:12px; color:var(--text-dim);">
+        Güvenlik duvarı port kuralını da kaldırmak istersen klasördeki <strong>Kapat_ve_Temizle.bat</strong> dosyasını çalıştırabilirsin.
+      </p>
+      <div class="modal-actions">
+        <button id="btnCancelShutdown" class="btn">Vazgeç</button>
+        <button id="btnConfirmShutdown" class="btn btn-shutdown">Evet, Komple Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- System Stopped Clean Screen -->
+  <div id="shutdownDoneOverlay" class="modal-backdrop hidden">
+    <div class="modal-card" style="border-color: rgba(16, 185, 129, 0.5); text-align:center;">
+      <div style="font-size:34px; margin-bottom:8px;">✓</div>
+      <h3>SyncCast Tamamen Kapatıldı</h3>
+      <p>
+        Tüm Windows ses bağlantıları, çoklu çıkış yönlendirmeleri ve yerel sunucu temiz şekilde sonlandırıldı.
+        Bilgisayarın tamamen eski halinde — bu tarayıcı sekmesini kapatabilirsin.
+      </p>
+      <p style="font-size:12px; color:var(--text-dim); margin-bottom:0;">
+        Tekrar kullanmak istediğinde <strong>Baslat.bat</strong> dosyasına tıklaman yeterli.<br>
+        Port 5858 güvenlik duvarı kuralını da silmek için: <strong>Kapat_ve_Temizle.bat</strong>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/qr.js"></script>
+  <script src="/js/host.js"></script>
+</body>
+</html>

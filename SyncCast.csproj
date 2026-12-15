@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SyncCast</AssemblyName>
+    <RootNamespace>SyncCast</RootNamespace>
+    <Version>1.0.0</Version>
+    <Description>SyncCast - Multi-Device Synchronized Audio Broadcast &amp; Multi-Output WASAPI Hub</Description>
+  </PropertyGroup>
+
+</Project>
